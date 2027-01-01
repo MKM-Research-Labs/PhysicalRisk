@@ -71,6 +71,7 @@ STEP_OWNERS = {
     'gauges':             'Data Engineering',
     'properties':         'Data Engineering',
     'synthetic_gauges':   'Quantitative Analytics',
+    'gauge_calibration':  'Quantitative Analytics',
     'mortgages':          'Data Engineering',
     'gaugehd':        'Quantitative Analytics',
     'stressm':        'Quantitative Analytics',

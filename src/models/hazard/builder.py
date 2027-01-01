@@ -60,6 +60,8 @@ class HazardCurveBuilder:
 
     STANDARD_THRESHOLDS = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0]
     RETURN_PERIODS = [2, 5, 10, 20, 50, 100]
+    # The published curve stops at the 100-year level (1% exceedance).
+    MIN_CURVE_EXCEEDANCE = 0.01
 
     def __init__(
         self,
@@ -96,6 +98,20 @@ class HazardCurveBuilder:
     def log(self, message: str):
         if self.verbose:
             logger.info(message)
+
+    def _curve_offsets(self, shape: float, loc: float, scale: float) -> List[float]:
+        """Curve-point offsets above *loc* (m): the standard 0.5-5 m grid, shrunk
+        to end at the 100-year level where that lies below 5 m.
+
+        On a gauge whose river rises a metre or two, the fixed grid runs past the
+        100-year level and every point beyond it caps to the same probability.
+        """
+        reach = self.gev_fitter.return_level(
+            1.0 / self.MIN_CURVE_EXCEEDANCE, shape, loc, scale) - loc
+        top = self.STANDARD_THRESHOLDS[-1]
+        if reach >= top:
+            return list(self.STANDARD_THRESHOLDS)
+        return [t * reach / top for t in self.STANDARD_THRESHOLDS]
 
     def build(self) -> Dict[str, GaugeHazardCurve]:
         """Build hazard curves for all gauges."""
@@ -149,12 +165,12 @@ class HazardCurveBuilder:
 
             # Build curve points
             curve_points = []
-            for threshold in self.STANDARD_THRESHOLDS:
+            for threshold in self._curve_offsets(shape, loc, scale):
                 abs_threshold = loc + threshold
                 exc_prob = self.gev_fitter.exceedance_probability(abs_threshold, shape, loc, scale)
-                # Cap at 100yr return period (1% annual probability)
-                if 0 < exc_prob < 0.01:
-                    exc_prob = 0.01
+                # Rounding at the last point of a rescaled grid
+                if 0 < exc_prob < self.MIN_CURVE_EXCEEDANCE:
+                    exc_prob = self.MIN_CURVE_EXCEEDANCE
                 return_period = 1.0 / exc_prob if exc_prob > 1e-10 else 9999
 
                 curve_points.append(HazardCurvePoint(

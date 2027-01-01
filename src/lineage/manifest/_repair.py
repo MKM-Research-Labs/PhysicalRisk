@@ -27,7 +27,7 @@ from datetime import datetime
 from pathlib import Path
 
 from lineage.manifest import _core
-from lineage.manifest._topology import DEPENDENCY_GRAPH, STEP_IO
+from lineage.manifest._topology import DEPENDENCY_GRAPH, STEP_IO, is_unapplied_rewrite
 
 
 def repair_manifest(data_dir: str | Path | None = None) -> dict:
@@ -72,7 +72,7 @@ def repair_manifest(data_dir: str | Path | None = None) -> dict:
 
     for step_name in topo_order:
         io = STEP_IO.get(step_name)
-        if io is None:
+        if io is None or is_unapplied_rewrite(step_name, manifest["steps"]):
             continue
 
         # Check all outputs exist

@@ -45,7 +45,7 @@ class TestNostressFlag:
         import argparse
         defaults = dict(
             all=False, gauges=False, properties=False, mortgages=False,
-            gaugets=False, gaugehd=False, hazard=False,
+            gaugets=False, gaugehd=False, gauge_calibration=False, hazard=False,
             propertyts=False, propertytsd=False, propertytse=False,
             propertyhc=False, propertyshd=False, propertyshe=False,
             counterparties=False, blotter=False, stressm=False,

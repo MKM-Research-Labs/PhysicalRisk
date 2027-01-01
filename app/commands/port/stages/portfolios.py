@@ -78,6 +78,23 @@ def run_synthetic_gauges(ctx: StageContext):
     print()
 
 
+def _calibration_input_hashes(pre):
+    """The hash of gauge.json as it was before it was first calibrated.
+
+    Re-applying the calibration reads the file this step wrote last time. Recording
+    that as the input would make the step look stale against ``synthetic_gauges``
+    for good, so the input recorded by the earlier application is kept.
+    """
+    if pre is None:
+        return None
+    from lineage.manifest import load_manifest
+    prior = load_manifest().get("steps", {}).get("gauge_calibration") or {}
+    written = (prior.get("outputs", {}).get("gauge.json") or {}).get("hash")
+    if written and written == pre["gauge.json"]["hash"]:
+        return prior["inputs"]
+    return pre
+
+
 def run_gauge_calibration(ctx: StageContext):
     """Write the catchment's observed-level calibration into gauge.json's flood levels.
 
@@ -99,6 +116,9 @@ def run_gauge_calibration(ctx: StageContext):
     if not doc:
         print("   no gauge.json yet — nothing to calibrate")
         return
+    inputs = {"gauge.json": ctx.input_dir / "gauge.json"}
+    pre = _calibration_input_hashes(ctx.hash_inputs(inputs))
+    t_step = time.time()
     n = apply_gauge_calibration(doc, calibration)
     database.save_gauges(ctx.catchment, doc)
     print(f"   {n} gauges  ({len(calibration.get('gauges', {}))} from their own EA record, "
@@ -106,11 +126,12 @@ def run_gauge_calibration(ctx: StageContext):
     ctx.record(
         step_name="gauge_calibration",
         generator="port.src.gauge.calibration.apply_gauge_calibration",
-        inputs={"gauge.json": ctx.input_dir / "gauge.json"},
+        inputs=inputs,
         outputs={"gauge.json": ctx.input_dir / "gauge.json"},
         parameters={"model_versions": calibration.get("model_versions"),
                     "built": calibration.get("built")},
-        elapsed_seconds=0.0,
+        elapsed_seconds=time.time() - t_step,
+        input_hashes=pre,
     )
     print()
 

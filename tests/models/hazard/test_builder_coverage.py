@@ -111,6 +111,35 @@ class TestBuilderExcProbCapping:
                 assert pt.annual_exceedance_prob >= 0.01 or pt.annual_exceedance_prob == 0
 
 
+class TestCurvePointGrid:
+    """Curve points stay distinct however little the river rises."""
+
+    def _points(self, peaks):
+        from models.hazard.builder import HazardCurveBuilder
+        from models.hazard.data_structures import GaugeResponse
+        storms = _make_storms(len(peaks))
+        rows = [GaugeResponse("GAUGE-001", s["storm_id"], 2.0, p - 2.0, p, False, False, False)
+                for s, p in zip(storms, peaks)]
+        curves, _ = HazardCurveBuilder(
+            [_make_gauge_cdm("GAUGE-001")], storms, force_gumbel=True, verbose=False,
+            responses={"GAUGE-001": rows}).build()
+        return curves["GAUGE-001"]
+
+    def test_a_small_river_rise_still_gives_a_strictly_ordered_curve(self):
+        curve = self._points([2.1 + 0.02 * i for i in range(30)])
+        periods = [p.return_period_years for p in curve.curve_points]
+        probs = [p.annual_exceedance_prob for p in curve.curve_points]
+        assert len(periods) == 10
+        assert all(a < b for a, b in zip(periods, periods[1:]))
+        assert all(a > b for a, b in zip(probs, probs[1:]))
+        assert curve.curve_points[-1].threshold_m == pytest.approx(curve.return_period_levels["100yr"])
+
+    def test_a_large_river_rise_keeps_the_standard_grid(self):
+        curve = self._points([2.0 + 0.5 * i for i in range(30)])
+        offsets = [p.threshold_m - curve.gev_location for p in curve.curve_points]
+        assert offsets == pytest.approx([0.5 * i for i in range(1, 11)])
+
+
 class TestBuilderProgressLog:
 
     def test_progress_log_every_10_gauges(self, caplog):

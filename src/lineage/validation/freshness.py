@@ -59,7 +59,8 @@ def check_inputs_fresh(step_name: str) -> tuple:
         return False, [f"Unknown step: {step_name}"]
 
     # Fallback map for artifacts with no dependency-graph producer
-    output_map = _output_step_map()
+    recorded_steps = manifest.get("steps", {})
+    output_map = _output_step_map(recorded_steps)
     issues: list[str] = []
     data_dir: Path | None = None  # lazily resolved
 
@@ -84,7 +85,7 @@ def check_inputs_fresh(step_name: str) -> tuple:
             continue
 
         # Prefer dependency-aware producer; fall back to global map
-        producer = _find_producer(step_name, inp) or output_map.get(inp)
+        producer = _find_producer(step_name, inp, recorded_steps) or output_map.get(inp)
         if producer is None:
             issues.append(f"No producer found for input '{inp}'")
             continue
@@ -160,7 +161,9 @@ def check_step_prerequisites(step_name: str) -> tuple:
     import lineage.validation as _val
     manifest = _val.load_manifest()
     deps = _val.DEPENDENCY_GRAPH.get(step_name, [])
-    missing = [d for d in deps if d not in manifest.get("steps", {})]
+    recorded = manifest.get("steps", {})
+    missing = [d for d in deps
+               if d not in recorded and not _manifest.is_unapplied_rewrite(d, recorded)]
     return len(missing) == 0, missing
 
 

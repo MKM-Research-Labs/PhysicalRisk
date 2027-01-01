@@ -39,13 +39,13 @@ A catchment with no file is untouched: every function returns ``None`` or leaves
 the document as it is.
 """
 
-import json
 import os
 import zlib
 from functools import lru_cache
 from typing import Dict, Optional
 
 from config import config
+from database.documents import read_json_document
 
 FILENAME = "gauge_calibration.json"
 OFF_SWITCH = "MKM_GAUGE_CALIBRATION"
@@ -65,11 +65,7 @@ def load_gauge_calibration(catchment: Optional[str]) -> Optional[Dict]:
     """
     if not catchment or os.environ.get(OFF_SWITCH, "").lower() == "off":
         return None
-    path = config.get_project_root() / "catch" / catchment.lower() / FILENAME
-    if not path.exists():
-        return None
-    with open(path) as f:
-        return json.load(f)
+    return read_json_document(config.get_project_root() / "catch" / catchment.lower(), FILENAME)
 
 
 def entry_for(calibration: Optional[Dict], gauge_name: Optional[str]) -> Optional[Dict]:

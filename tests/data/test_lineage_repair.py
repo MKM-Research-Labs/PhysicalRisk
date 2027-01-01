@@ -51,17 +51,19 @@ class TestRepairManifest:
 
     def test_repair_from_scratch(self, tmp_path):
         """Repair with no existing manifest creates entries for all steps."""
-        from lineage.manifest import STEP_IO, repair_manifest
+        from lineage.manifest import OPTIONAL_REWRITES, STEP_IO, repair_manifest
         fake_path = tmp_path / "lineage.json"
         self._create_pipeline_files(tmp_path)
         with patch("lineage.manifest._core.LINEAGE_PATH", fake_path):
             result = repair_manifest(data_dir=tmp_path)
-        assert len(result["repaired"]) == len(STEP_IO)
+        # Files alone cannot show that an optional rewrite ran
+        expected = set(STEP_IO) - OPTIONAL_REWRITES
+        assert set(result["repaired"]) == expected
         assert result["skipped"] == []
         # Manifest should have been written
         assert fake_path.exists()
         data = json.loads(fake_path.read_text())
-        assert len(data["steps"]) == len(STEP_IO)
+        assert set(data["steps"]) == expected
 
     def test_repair_preserves_existing_metadata(self, tmp_path):
         """Repair keeps run_id, timestamp, generator from existing entries."""
