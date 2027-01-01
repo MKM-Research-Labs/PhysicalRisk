@@ -267,3 +267,30 @@ def test_seed_doc_golden_fallback(app_mod, seam, monkeypatch, tmp_path):
     golden.write_text(json.dumps({"properties": [{"x": 1}]}), encoding="utf-8")
     monkeypatch.setitem(app_mod.ASSETS["property"], "golden", golden)
     assert app_mod._seed_doc("property") == {"properties": [{"x": 1}]}
+
+
+# --- hazard-curve and storm lookups, read through the database seam ---------
+def test_gauge_hc_returns_the_gauges_curve_or_empty(app_mod, seam):
+    seam.save_gauge_hazard_curves(app_mod.CATCHMENT,
+                                  {"hazard_curves": {"GAUGE-1": {"gev_scale": 0.5}}})
+    assert app_mod._gauge_hc("GAUGE-1") == {"gev_scale": 0.5}
+    assert app_mod._gauge_hc("GAUGE-2") == {}
+
+
+def test_storm_lookups_map_members_and_typhoons_to_their_sequence(app_mod, seam):
+    seam.save_storm_sequences(app_mod.CATCHMENT, {"sequences": [
+        {"sequence_id": "SEQ-1", "event_id": "TY-1",
+         "storms": [{"storm_id": "S-1"}, {"storm_id": "S-2"}]},
+        {"sequence_id": "SEQ-2", "storms": None},        # no members, no typhoon
+    ]})
+    assert app_mod._storm_sequence_of() == {"S-1": "SEQ-1", "S-2": "SEQ-1"}
+    assert app_mod._typhoon_storms() == {"TY-1": "SEQ-1"}
+
+
+def test_lookups_are_empty_for_a_catchment_with_no_outputs(app_mod, seam, monkeypatch):
+    monkeypatch.setattr(app_mod, "database", type("Empty", (), {
+        "get_gauge_hazard_curves": staticmethod(lambda c: None),
+        "get_storm_sequences": staticmethod(lambda c: None)}))
+    assert app_mod._gauge_hc("GAUGE-1") == {}
+    assert app_mod._storm_sequence_of() == {}
+    assert app_mod._typhoon_storms() == {}
