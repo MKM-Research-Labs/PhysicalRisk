@@ -137,9 +137,19 @@ class TestClaims:
         monkeypatch.setattr(cases, "gauge", lambda *a, **k: dull)
         assert claims.storm_targets(model) == {"alert": None, "warning": None, "severe": None}
 
-    def test_a_caller_is_reported(self, model, assessed, monkeypatch):
-        monkeypatch.setattr(claims.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": "src/x/use.py\n"})())
-        assert claims.importers() == ["src/x/use.py"]
+    def test_a_caller_is_reported(self, model, assessed, monkeypatch, tmp_path):
+        files = {"src/x/use.py": "from models.stormgauge import StormGaugeModel\n",
+                 "src/x/attr.py": "import models.stormgauge.forward_model as fm\n",
+                 "src/x/sub.py": "from models import stormgauge\n",
+                 "src/models/__init__.py": '"""Usage:\n    from models.stormgauge import StormGaugeModel\n"""\n',
+                 "tools/wolfram_oracle/stormgauge/run.py": "from tools.wolfram_oracle.stormgauge import cases\n",
+                 "src/models/stormgauge/__init__.py": "from models.stormgauge.forward_model import X\n"}
+        for name, text in files.items():
+            (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / name).write_text(text)
+        monkeypatch.setattr(claims.config, "get_project_root", lambda: tmp_path)
+        monkeypatch.setattr(claims.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": "\n".join(files)})())
+        assert claims.importers() == ["src/x/use.py", "src/x/attr.py", "src/x/sub.py"]
         c = {**assessed, "lineage": {"importers": ["src/x/use.py"], "met": False}}
         table = latex._claims_table(c, claims.ellipsoid(None))
         assert "src/x/use.py" in table.replace("\\_", "_") and "pending" in table
