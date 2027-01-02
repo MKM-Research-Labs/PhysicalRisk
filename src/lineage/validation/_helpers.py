@@ -30,6 +30,7 @@ from lineage.manifest import (
     STEP_IO,
     hash_directory,
     hash_file,
+    is_unapplied_rewrite,
 )
 
 logger = logging.getLogger(__name__)
@@ -37,13 +38,14 @@ logger = logging.getLogger(__name__)
 _MISSING = object()  # sentinel: hash key not present at all
 
 
-def _output_step_map() -> dict:
+def _output_step_map(recorded=()) -> dict:
     """Map each output filename to the step that produces it.
 
     When multiple steps produce the same artifact (e.g. ``gauges`` and
     ``synthetic_gauges`` both output ``gauge.json``), the *last* writer
     in topological order wins — that step's recorded hash is the one
-    downstream consumers should match.
+    downstream consumers should match. An optional rewrite counts only when it
+    is among the *recorded* steps.
     """
     from graphlib import TopologicalSorter
 
@@ -53,21 +55,22 @@ def _output_step_map() -> dict:
     mapping: dict[str, str] = {}
     for step in topo_order:
         io = STEP_IO.get(step)
-        if io is None:
+        if io is None or is_unapplied_rewrite(step, recorded):
             continue
         for out in io["outputs"]:
             mapping[out] = step      # later writers overwrite earlier ones
     return mapping
 
 
-def _find_producer(step_name: str, artifact: str) -> str | None:
+def _find_producer(step_name: str, artifact: str, recorded=()) -> str | None:
     """Find the correct producer of *artifact* for *step_name*.
 
     When multiple steps output the same file (e.g. ``gauge.json`` is
     written by both ``gauges`` and ``synthetic_gauges``), the producer
     is the **latest upstream dependency** of *step_name* that outputs
     the artifact.  This ensures each consumer is validated against the
-    version of the file it actually consumed at pipeline runtime.
+    version of the file it actually consumed at pipeline runtime. An optional
+    rewrite (``gauge_calibration``) counts only when it is among *recorded*.
     """
     from graphlib import TopologicalSorter
 
@@ -86,7 +89,7 @@ def _find_producer(step_name: str, artifact: str) -> str | None:
     topo_order = list(sorter.static_order())
 
     for step in topo_order:
-        if step in deps:
+        if step in deps and not is_unapplied_rewrite(step, recorded):
             io = STEP_IO.get(step, {})
             if artifact in io.get("outputs", []):
                 candidates.append(step)

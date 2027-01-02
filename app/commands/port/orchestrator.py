@@ -87,7 +87,7 @@ def _build_context(args) -> StageContext:
         args.commercialts, args.commercialtsd, args.commercialtse,
         args.commercialhc, args.commercialshd, args.commercialshe,
         args.commercialtsb, args.commercialbri,
-        args.gaugets, args.gaugehd, args.hazard,
+        args.gaugets, args.gaugehd, args.gauge_calibration, args.hazard,
         args.propertyts, args.propertytsd, args.propertytse,
         args.propertyhc, args.propertyshd, args.propertyshe,
         args.propertytsb, args.propertybri,
@@ -108,6 +108,7 @@ def _build_context(args) -> StageContext:
     if not run_all and not args.strict and resolve_prerequisites is not None:
         _step_flag = {
             "gauges": "gauges", "synthetic_gauges": "gauges",
+            "gauge_calibration": "gauge_calibration",
             "properties": "properties",
             "mortgages": "mortgages", "gaugehd": "gaugehd",
             "stressm": "stressm", "hazard": "hazard",

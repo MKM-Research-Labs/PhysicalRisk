@@ -55,6 +55,7 @@ def resolve_prerequisites(
     from graphlib import TopologicalSorter
 
     import lineage.validation as _val
+    from lineage.manifest import is_unapplied_rewrite
 
     DEPENDENCY_GRAPH = _val.DEPENDENCY_GRAPH
 
@@ -85,6 +86,9 @@ def resolve_prerequisites(
     for step in needed:
         step_entry = manifest.get("steps", {}).get(step)
         if step_entry is None:
+            # An optional rewrite runs with the step whose file it rewrites
+            if is_unapplied_rewrite(step, manifest.get("steps", {})):
+                continue
             # Never recorded — check if outputs exist on disk
             if data_dir and _outputs_exist(step, data_dir):
                 continue  # files present, assume OK

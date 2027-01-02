@@ -45,6 +45,7 @@ def check_pipeline_complete(data_dir: Path | str | None = None) -> dict:
         ``{step, output, path, type}`` dicts), and ``present`` count.
     """
     import lineage.validation as _val
+    from lineage.manifest import OPTIONAL_REWRITES
 
     if data_dir is None:
         try:
@@ -63,6 +64,8 @@ def check_pipeline_complete(data_dir: Path | str | None = None) -> dict:
     optional = _val.OPTIONAL_STEPS
 
     for step_name, io in _val.STEP_IO.items():
+        if step_name in OPTIONAL_REWRITES:
+            continue  # its output is counted under the step that first wrote it
         step_missing: list[dict] = []
         step_present = 0
         for output in io["outputs"]:

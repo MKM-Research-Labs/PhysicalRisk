@@ -216,6 +216,13 @@ _ALLOWLIST = {
     'tools/snap_gauges_to_river.py':
         'standalone prep CLI; reads static river_polyline.json, rewrites config '
         'GAUGE_POINTS — not the live pipeline',
+    'tools/gauge_calibration/build.py':
+        'standalone calibration CLI; caches downloaded EA records, reads explicit '
+        'reference-run dirs and writes the static catch/<id>/gauge_calibration.json '
+        'catchment input — not the live pipeline',
+    'tools/gauge_calibration/tables.py':
+        'standalone evidence-table CLI; reads explicit --calibration/--before/--after '
+        'paths, not live port state',
     # --- Post-generation summary/report display tools ------------------------
     # These two read the just-generated port OUTPUT bundle to print/render a
     # summary. Their shared _load is irreducibly file-bound because it reads the

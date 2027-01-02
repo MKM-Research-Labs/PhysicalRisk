@@ -32,6 +32,7 @@ import logging
 from lineage.manifest import (
     DEPENDENCY_GRAPH,
     STEP_IO,
+    is_unapplied_rewrite,
     load_manifest,
 )
 
@@ -41,11 +42,12 @@ logger = logging.getLogger(__name__)
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _output_to_step() -> dict[str, str]:
-    """Map output filename -> producing step."""
+def _output_to_step(recorded=()) -> dict[str, str]:
+    """Map output filename -> producing step (an optional rewrite only if *recorded*)."""
     return {
         out: step
         for step, io in STEP_IO.items()
+        if not is_unapplied_rewrite(step, recorded)
         for out in io["outputs"]
     }
 
@@ -113,9 +115,9 @@ def get_file_lineage(file_path: str) -> dict:
     *file_path* should be a filename or directory name as it appears in
     ``STEP_IO`` (e.g. ``"gauge.json"`` or ``"gaugets/"``).
     """
-    output_map = _output_to_step()
-    input_map = _input_to_step()
     manifest = load_manifest()
+    output_map = _output_to_step(manifest.get("steps", {}))
+    input_map = _input_to_step()
 
     producer = output_map.get(file_path)
     consumers = input_map.get(file_path, [])

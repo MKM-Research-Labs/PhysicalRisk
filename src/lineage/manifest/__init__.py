@@ -40,8 +40,10 @@ from ._repair import repair_manifest
 from ._topology import (
     DEPENDENCY_GRAPH,
     EXTERNAL_INPUTS,
+    OPTIONAL_REWRITES,
     OPTIONAL_STEPS,
     STEP_IO,
+    is_unapplied_rewrite,
 )
 
 __all__ = [
@@ -57,6 +59,8 @@ __all__ = [
     "repair_manifest",
     "DEPENDENCY_GRAPH",
     "EXTERNAL_INPUTS",
+    "OPTIONAL_REWRITES",
     "OPTIONAL_STEPS",
     "STEP_IO",
+    "is_unapplied_rewrite",
 ]

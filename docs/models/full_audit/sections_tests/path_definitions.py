@@ -115,6 +115,10 @@ _ALLOWLIST = {
         'standalone tool entrypoint — derives root to import the port package (chicken-and-egg)',
     'tools/snap_gauges_to_river.py':
         'standalone CLI tool — derives its own root; not part of the app runtime',
+    'tools/gauge_calibration/build.py':
+        'standalone CLI tool — derives root to import config (chicken-and-egg)',
+    'tools/gauge_calibration/tables.py':
+        'standalone CLI tool — derives root to import config (chicken-and-egg)',
     'scripts/beta_sweep_analyze.py':
         'standalone analysis script — derives its own root; not part of the app runtime',
 

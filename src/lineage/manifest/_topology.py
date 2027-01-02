@@ -25,16 +25,19 @@ from __future__ import annotations
 DEPENDENCY_GRAPH = {
     "gauges":             [],
     "synthetic_gauges":   ["gauges"],
+    # Rewrites gauge.json's flood levels, only for catchments that carry a
+    # calibration file (see OPTIONAL_REWRITES).
+    "gauge_calibration":  ["synthetic_gauges"],
     # properties depends on synthetic_gauges (not gauges) because
     # synthetic_gauges overwrites gauge.json before properties reads it.
     # Without this edge, _find_producer resolves to gauges and the
     # consumer/producer hash comparison flags properties as stale on
     # every successful run.
-    "properties":         ["synthetic_gauges"],
+    "properties":         ["synthetic_gauges", "gauge_calibration"],
     "mortgages":          ["properties"],
-    "gaugehd":            ["gauges", "synthetic_gauges"],
-    "stressm":            ["synthetic_gauges", "gaugehd"],
-    "hazard":             ["synthetic_gauges", "stressm"],
+    "gaugehd":            ["gauges", "synthetic_gauges", "gauge_calibration"],
+    "stressm":            ["synthetic_gauges", "gauge_calibration", "gaugehd"],
+    "hazard":             ["synthetic_gauges", "gauge_calibration", "stressm"],
     "propertyts":         ["properties", "hazard"],
     "propertytsd":        ["propertyts"],
     "propertytse":        ["propertyts"],
@@ -46,7 +49,7 @@ DEPENDENCY_GRAPH = {
     "counterparties":     [],
     "blotter":            ["hazard", "counterparties"],
     "typhoon":            ["properties"],
-    "commercial":         ["synthetic_gauges"],
+    "commercial":         ["synthetic_gauges", "gauge_calibration"],
     "commercialts":       ["commercial", "hazard"],
     "commercialtsd":      ["commercialts"],
     "commercialtse":      ["commercialts"],
@@ -88,6 +91,8 @@ EXTERNAL_INPUTS: set[str] = {"storm_control.json"}
 # as "not enabled" and skips it. If some outputs exist but others
 # don't, the step is treated as partially-broken (still flagged).
 OPTIONAL_STEPS: set[str] = {
+    # Only runs for catchments with a catch/<id>/gauge_calibration.json.
+    "gauge_calibration",
     "typhoon",
     # Wind-coupled peril scenarios only run when the typhoon stage has
     # produced damage to join against (same opt-in gate as typhoon itself).
@@ -101,6 +106,18 @@ OPTIONAL_STEPS: set[str] = {
     "seismic",
 }
 
+# Optional steps that rewrite an artifact an earlier step already produced. The
+# artifact exists whether or not the step ran, so its presence on disk says
+# nothing: the step counts as a producer, or as a prerequisite, only once the
+# manifest records it.
+OPTIONAL_REWRITES: set[str] = {"gauge_calibration"}
+
+
+def is_unapplied_rewrite(step_name: str, recorded) -> bool:
+    """True when *step_name* is an optional rewrite absent from *recorded* steps."""
+    return step_name in OPTIONAL_REWRITES and step_name not in recorded
+
+
 STEP_IO = {
     "gauges":         {"inputs": [],
                        "outputs": ["gauge.json"]},
@@ -110,6 +127,8 @@ STEP_IO = {
                        "outputs": ["loan.json"]},
     "synthetic_gauges": {"inputs": ["gauge.json"],
                         "outputs": ["gauge.json"]},
+    "gauge_calibration": {"inputs": ["gauge.json"],
+                          "outputs": ["gauge.json"]},
     "gaugehd":        {"inputs": ["gauge.json"],
                        "outputs": ["gaugehd/"]},
     "stressm":        {"inputs": ["gauge.json", "gaugehd/",
