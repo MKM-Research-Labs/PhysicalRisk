@@ -40,10 +40,14 @@ from tools.wolfram_oracle.sequence import run as runner
 from tools.wolfram_oracle.sequence import wolfram as oracle
 
 from config import config
-from config.models import ORACLE_SS_OUT_DIR, ORACLE_SS_WEIGHTS
+from config.models import ORACLE_SS_CLASSIFIER_SUMMARY, ORACLE_SS_OUT_DIR, ORACLE_SS_WEIGHTS
 
 RECORDED = config.get_project_root() / ORACLE_SS_OUT_DIR / "storm_sequence_wolfram.json"
-FAILING = set()
+# s7.3-s7.4's classifier figures are read from the trained classifiers' summary, which lives
+# under data/ (not in git): on a machine that has not trained them -- CI, a fresh worktree --
+# the benchmark reports that claim unmet, and so do these tests.
+HAS_CLASSIFIERS = (config.get_classifiers_dir() / ORACLE_SS_CLASSIFIER_SUMMARY).exists()
+FAILING = set() if HAS_CLASSIFIERS else {"classifier"}
 # s7.2 states a pooled figure for 100 seeds of 10,000; the cut-down runs here (3 of 300)
 # are compared with Table 9's 10,000 counts, so that one claim fails by construction.
 QUICK_FAILING = FAILING | {"seeds"}
@@ -149,7 +153,7 @@ class TestRun:
         shutil.copy(RECORDED, tmp_path / RECORDED.name)
         assert runner.main(["--out", str(tmp_path), "--no-pdf", "--no-live"]) == 0
         macros = (tmp_path / "evidence_tables_macros.tex").read_text()
-        assert r"\bmOutcome}{all pass}" in macros and r"\bmClaimsFailed}{1}" in macros
+        assert r"\bmOutcome}{all pass}" in macros and rf"\bmClaimsFailed}}{{{len(QUICK_FAILING)}}}" in macros
         assert "storm\\_control.json" in (tmp_path / "evidence_tables_claims.tex").read_text()
 
 

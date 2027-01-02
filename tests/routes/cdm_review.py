@@ -26,8 +26,12 @@ the rest of the app is untouched, the tool is loaded once and only on first use,
 and the real tool page is served from the main app.
 """
 
+import sys
+
+import pytest
 from flask import Flask
 
+from routes import cdm_review
 from routes.cdm_review import PREFIX, LazyCdmReview, mount_cdm_review
 
 
@@ -90,6 +94,29 @@ class TestLazyLoad:
         client.get(PREFIX + "/")
         client.get(PREFIX + "/api/assets")
         assert calls == [1]
+
+
+class TestLoadToolApp:
+
+    @pytest.fixture
+    def tool_dir(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(cdm_review, "TOOL_DIR", tmp_path)
+        monkeypatch.setattr(cdm_review, "MODULE_NAME", "cdm_review_under_test")
+        yield tmp_path
+        sys.modules.pop("cdm_review_under_test", None)
+
+    def test_a_failed_import_leaves_nothing_behind_so_the_next_request_retries(self, tool_dir):
+        (tool_dir / "app.py").write_text("raise RuntimeError('no data')\n")
+        with pytest.raises(RuntimeError, match="no data"):
+            cdm_review._load_tool_app()
+        assert "cdm_review_under_test" not in sys.modules
+        assert str(tool_dir) not in sys.path
+        (tool_dir / "app.py").write_text("app = 'the tool'  # repaired\n")
+        assert cdm_review._load_tool_app() == "the tool"
+
+    def test_a_loaded_tool_is_not_imported_again(self, tool_dir):
+        (tool_dir / "app.py").write_text("app = object()\n")
+        assert cdm_review._load_tool_app() is cdm_review._load_tool_app()
 
 
 class TestRealTool:

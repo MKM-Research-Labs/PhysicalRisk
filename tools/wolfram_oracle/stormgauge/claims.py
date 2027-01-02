@@ -28,6 +28,7 @@ computes the document's equations. Where the code goes is judged by searching th
 for anything that imports it.
 """
 
+import ast
 import dataclasses
 import subprocess
 import time
@@ -191,11 +192,39 @@ def timing(m):
     return {"all_ms": 1000 * best, "per_gauge_ms": 1000 * best / t["gauges"]}
 
 
+MODEL = "models.stormgauge"
+
+
+def _names_model(name):
+    return name == MODEL or name.startswith(MODEL + ".")
+
+
+def imports_model(source):
+    """Whether Python source has an import statement for the model package. Parsed, not
+    grepped: a docstring's usage example is not an import, nor is the oracle's own
+    ``tools.wolfram_oracle.stormgauge``, and the answer does not hang on the regex
+    dialect of the machine's git (Apple's has no ``\\s`` in ``-E``)."""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import) and any(_names_model(a.name) for a in node.names):
+            return True
+        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module and (
+                _names_model(node.module)
+                or any(_names_model(f"{node.module}.{a.name}") for a in node.names)):
+            return True
+    return False
+
+
 def importers():
-    """Every file outside the package that imports it."""
-    out = subprocess.run(["git", "grep", "-lE", r"^\s*(from|import)\s+\S*stormgauge", "--", "src", "tools", "scripts"],
-                         capture_output=True, text=True, cwd=config.get_project_root()).stdout.split()
-    return [f for f in out if not f.startswith(ORACLE_SG_PACKAGE)]
+    """Every tracked file outside the package that imports it."""
+    root = config.get_project_root()
+    out = subprocess.run(["git", "ls-files", "--", "src/*.py", "tools/*.py", "scripts/*.py"],
+                         capture_output=True, text=True, cwd=root).stdout.split()
+    return [f for f in out if not f.startswith(ORACLE_SG_PACKAGE + "/")
+            and (root / f).is_file() and imports_model((root / f).read_text(errors="replace"))]
 
 
 def ellipsoid(pct):
